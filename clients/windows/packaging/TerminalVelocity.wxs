@@ -1,0 +1,75 @@
+<!--
+  Terminal Velocity for Windows: the client binary and the bundled brain (python.org's
+  signed embeddable CPython with the brain and its pinned dependencies). WiX
+  Toolset 5 and its UI extension, built by build-msi.ps1, which stages the
+  files and passes the three variables below.
+  Per-machine install into Program Files; bin\ goes on PATH. A Start menu
+  entry "Terminal Velocity" runs terminal-velocity.cmd, which starts the brain and asks for
+  tasks. The installer shows the license, progress, and a last page that says
+  where Terminal Velocity went and how to start it. Apps and features lists it.
+
+  Built on the public msi job, which also installs it, checks the Start menu
+  entry and the Apps and features entry, and removes it (check-msi.ps1).
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+  <Package
+      Name="Terminal Velocity"
+      Manufacturer="Terminal Velocity"
+      Version="$(var.Version)"
+      UpgradeCode="314EBF79-AF73-4B33-B7B5-FC1226D0DB0D"
+      Scope="perMachine"
+      Compressed="yes">
+    <MajorUpgrade DowngradeErrorMessage="A newer version of Terminal Velocity is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <!-- Apps and features: links. No Modify button (there is one feature):
+         WixUI_Minimal below sets ARPNOMODIFY itself, and setting it here too
+         fails the build (WIX0091, duplicate property). -->
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/jared-mesa-made-tech/terminal-velocity" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/jared-mesa-made-tech/terminal-velocity/issues" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="TerminalVelocity" />
+    </StandardDirectory>
+
+    <!-- Everything build-msi.ps1 staged: bin\, brain\, terminal-velocity.cmd, terminal-velocity-brain.cmd, LICENSE.txt. -->
+    <ComponentGroup Id="Staged" Directory="INSTALLFOLDER">
+      <Files Include="$(var.StageDir)\**" />
+    </ComponentGroup>
+
+    <Component Id="PathEntry" Directory="INSTALLFOLDER" Guid="EA2CD1EE-42E0-483C-B8C4-505AA18B92FE">
+      <Environment Id="TerminalVelocityPath" Name="PATH" Value="[INSTALLFOLDER]bin" Permanent="no" Part="last" Action="set" System="yes" />
+    </Component>
+
+    <!-- The Start menu entry, for all users (ProgramMenuFolder is the common
+         Start menu in a per-machine install). cmd.exe runs the launcher, so
+         no new program ships for it. A shortcut's component needs a registry
+         key path under HKCU (ICE43), as in WiX's own Start menu example. -->
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Component Id="StartMenuEntry" Guid="21EC0377-CFA3-4291-876E-5096CACF009B">
+        <Shortcut Id="TerminalVelocityStart"
+                  Name="Terminal Velocity"
+                  Description="Start the Terminal Velocity brain and give it tasks"
+                  Target="[INSTALLFOLDER]terminal-velocity.cmd"
+                  WorkingDirectory="INSTALLFOLDER" />
+        <RegistryValue Root="HKCU" Key="Software\TerminalVelocity" Name="StartMenuEntry" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+
+    <Feature Id="Main" Title="Terminal Velocity" Level="1">
+      <ComponentGroupRef Id="Staged" />
+      <ComponentRef Id="PathEntry" />
+      <ComponentRef Id="StartMenuEntry" />
+    </Feature>
+
+    <!-- License, progress and a last page. The last page names the folder,
+         set at run time so [INSTALLFOLDER] is the real one. -->
+    <ui:WixUI Id="WixUI_Minimal" />
+    <WixVariable Id="WixUILicenseRtf" Value="$(var.LicenseRtf)" />
+    <SetProperty Id="WIXUI_EXITDIALOGOPTIONALTEXT"
+                 Value="Terminal Velocity is installed in [INSTALLFOLDER]. Start it from the Start menu: Terminal Velocity."
+                 After="CostFinalize"
+                 Sequence="ui" />
+  </Package>
+</Wix>

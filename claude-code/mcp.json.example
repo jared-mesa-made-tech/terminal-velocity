@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "terminal_velocity": {
+      "command": "/path/to/terminal-velocity/.venv/bin/terminal-velocity",
+      "args": ["mcp"]
+    }
+  }
+}

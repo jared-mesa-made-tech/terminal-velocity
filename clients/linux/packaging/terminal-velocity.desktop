@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Terminal Velocity
+Comment=Open-source computer-use agent: full screen by default, Private mode for one app
+Exec=terminal_velocity
+Icon=terminal_velocity
+Terminal=true
+Categories=Utility;
