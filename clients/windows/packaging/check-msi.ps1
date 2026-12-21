@@ -30,12 +30,12 @@ Set-StrictMode -Version Latest
 
 $Msi = (Resolve-Path -LiteralPath $Msi).Path
 if (-not $Version) {
-  if ((Split-Path -Leaf $Msi) -notmatch '^Terminal Velocity-(\d+\.\d+\.\d+)-x64\.msi$') { throw "pass -Version: no version in the file name $Msi" }
+  if ((Split-Path -Leaf $Msi) -notmatch '^TerminalVelocity-(\d+\.\d+\.\d+)-x64\.msi$') { throw "pass -Version: no version in the file name $Msi" }
   $Version = $Matches[1]
 }
 $Logs = Split-Path -Parent $Msi
-$InstallDir = Join-Path $env:ProgramFiles "Terminal Velocity"
-$Shortcut = Join-Path $env:ProgramData "Microsoft\Windows\Start Menu\Programs\TerminalVelocity.lnk"
+$InstallDir = Join-Path $env:ProgramFiles "TerminalVelocity"
+$Shortcut = Join-Path $env:ProgramData "Microsoft\Windows\Start Menu\Programs\Terminal Velocity.lnk"
 $UninstallKeys = @(
   "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*",
   "HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*"
