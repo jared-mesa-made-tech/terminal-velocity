@@ -69,6 +69,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         SecureFieldMask.restoreAfterCrash()
         // No updater here: the one this code came with installs Terminal Velocity's own releases over this app.
         installMenu()
+        state.syncOverlayFlag()
         if state.onboarded { state.terminalVelocity.resume() }  // setup starts it the first time
         NotificationCenter.default.addObserver(forName: TerminalVelocity.changed, object: nil, queue: .main) { [weak self] _ in
             self?.refreshIndicator()  // the menu bar names Anthropic while Terminal Velocity is on

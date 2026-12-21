@@ -17,7 +17,6 @@ CREDIT = {
     "NOTICE.md",
     "README.md",
     "pyproject.toml",
-    "scripts/update_authors.py",
     "src/terminal_velocity/safety/gate.py",  # it may not start the original agent unchecked either
     "app/scripts/bundle.sh",
     "app/scripts/local-identity.sh",

@@ -350,15 +350,18 @@ final class AppState: ObservableObject {
     /// Overlays preferred: Terminal Velocity draws what it is doing on every job (a progress card, boxes on what
     /// it clicks or reads). Off: only when asked or when they help. The talk server reads the flag file per request.
     @Published var overlaysPreferred: Bool {
-        didSet { defaults.set(overlaysPreferred, forKey: "overlaysPreferred"); AppState.syncOverlayFlag(overlaysPreferred) }
+        didSet { defaults.set(overlaysPreferred, forKey: "overlaysPreferred"); syncOverlayFlag() }
     }
     static let overlayFlag = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/terminalvelocity/talk-overlays")
-    static func syncOverlayFlag(_ on: Bool) {
-        if on {
-            try? FileManager.default.createDirectory(at: overlayFlag.deletingLastPathComponent(), withIntermediateDirectories: true)
-            FileManager.default.createFile(atPath: overlayFlag.path, contents: Data())
+    /// Only the running app, on the user's own settings: a picture run or a test starts with fresh settings, and its
+    /// "off" once deleted the flag under a running app whose switch still said on.
+    func syncOverlayFlag() {
+        guard defaults === UserDefaults.standard else { return }
+        if overlaysPreferred {
+            try? FileManager.default.createDirectory(at: Self.overlayFlag.deletingLastPathComponent(), withIntermediateDirectories: true)
+            FileManager.default.createFile(atPath: Self.overlayFlag.path, contents: Data())
         } else {
-            try? FileManager.default.removeItem(at: overlayFlag)
+            try? FileManager.default.removeItem(at: Self.overlayFlag)
         }
     }
     /// One line about the brain: who runs it, or what went wrong, in plain words.
@@ -499,7 +502,6 @@ final class AppState: ObservableObject {
         liveProvider = LiveProviders.forApp(d.string(forKey: "liveProvider"))
         let overlaysOn = d.bool(forKey: "overlaysPreferred")
         overlaysPreferred = overlaysOn
-        AppState.syncOverlayFlag(overlaysOn)
         autoStartBrain = d.object(forKey: "autoStartBrain") as? Bool ?? true
         updateDaily = d.bool(forKey: "updateDailyCheck")  // off unless turned on
         voiceLocal = d.bool(forKey: "voiceLocal")

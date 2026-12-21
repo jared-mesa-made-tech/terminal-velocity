@@ -1,11 +1,13 @@
 # Terminal Velocity
 
-**Talk to your Mac and Claude does it.** A menu-bar app for macOS that runs on the Claude Code you already have. No API key.
+**Talk to your Mac and Claude does it. Built for speed.** A macOS app that runs on the Claude Code you already have. No API key.
 
 <p><img src="assets/panel.png" width="340" alt="The Terminal Velocity panel"> <img src="assets/setup.png" width="440" alt="The first setup page"></p>
 
 Press ⌃Space, say "open Calculator and work out 12 times 34", and it happens on your screen. Press again to stop.
 
+- **Built for speed.** It starts moving about a second after it gets your words, and a sentence is sent while you are still
+  saying the next one.
 - **Runs on Claude Code.** One live session on Claude Haiku stays ready in the background, on your own Claude account.
 - **Hands-free.** Press once, then talk and pause. It sends each sentence and keeps listening. You can type instead.
 - **Learns your requests.** When a job takes 3 or more steps, it remembers how it did it, so the next time is faster.
@@ -74,4 +76,4 @@ mkdir -p ~/.claude/skills && cp -R claude-code/skills/terminal-velocity ~/.claud
 ## Credits
 
 Built on [Freefall](https://github.com/walidboulanouar/freefall) by Walid Boulanouar and contributors, under the MIT
-License. See [NOTICE.md](NOTICE.md) and [AUTHORS.md](AUTHORS.md). Not affiliated with or endorsed by Anthropic.
+License. Made with [Claude](https://claude.com/claude-code). See [NOTICE.md](NOTICE.md) and [AUTHORS.md](AUTHORS.md). Not affiliated with or endorsed by Anthropic.

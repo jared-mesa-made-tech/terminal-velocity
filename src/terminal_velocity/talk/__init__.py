@@ -29,7 +29,8 @@ OVERLAYS = Path("~/.config/terminalvelocity/talk-overlays").expanduser()  # the 
 OVERLAY_NOTE = (
     "(Overlays on: show what you are doing, inside the SAME terminal_velocity_do calls, never extra calls. Start each job "
     'with card 1100 60 "<what you are doing, 2-4 words>" @progress keep, put a box with a short label on what you '
-    'click or read, update the card as parts finish, and end with card 1100 60 "Done" @progress.)\n'
+    'click or read, update the card as parts finish, and end with card 1100 60 "Done" @progress. '
+    "If you stop early or ask the user something, erase @progress first.)\n"
 )
 LOG = Path("~/Library/Logs/TerminalVelocity/talk-events.log").expanduser()
 # A random secret only this user can read. Every request must carry it (header X-Talk-Token): without it any local

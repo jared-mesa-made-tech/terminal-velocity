@@ -1,7 +1,12 @@
 # Authors
 
-Freefall is built by its contributors. This file is generated from the git history by
-`python scripts/update_authors.py`; run it again after merging upstream changes.
+Terminal Velocity is built on Freefall. Everyone who worked on either is credited here.
+
+## Terminal Velocity
+
+- [@jared-mesa-made-tech](https://github.com/jared-mesa-made-tech)
+- [Claude](https://claude.com/claude-code) by Anthropic ([@claude](https://github.com/claude)), who wrote the code with
+  Claude Code
 
 ## Freefall (the original project)
 
@@ -139,13 +144,5 @@ With commits and co-authored work from 129 contributors:
 - [@YogendraChukka01](https://github.com/YogendraChukka01)
 - [@yokshith09](https://github.com/yokshith09)
 - [@zhaosenlin12-creator](https://github.com/zhaosenlin12-creator)
-
-## Terminal Velocity (this fork)
-
-- [@jared-mesa-made-tech](https://github.com/jared-mesa-made-tech)
-
-## Tools
-
-Commits on both sides credit AI assistance: Claude Opus.
 
 Missing from this list, or want your name shown differently? Open an issue or a pull request.
