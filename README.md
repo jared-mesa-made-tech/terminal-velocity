@@ -2,7 +2,7 @@
 
 <h1 align="center">Terminal Velocity</h1>
 
-**Talk to your Mac and Claude does it. Built for speed.** A macOS app that runs on the Claude Code you already have. No API key.
+**Talk to your Mac and Claude does it. Built for speed.** A macOS app that runs on your own Claude account. No API key.
 
 <p><img src="assets/panel.png" width="340" alt="The Terminal Velocity panel"> <img src="assets/setup.png" width="440" alt="The first setup page"></p>
 
