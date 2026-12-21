@@ -19,7 +19,9 @@ import Testing
     state.keyIsSaved = { _ in true }
     state.chatgptSignIn = .missing
     state.status = .connected
-    state.tasks = []
+    // One finished task: with none at all the panel shows no activity to scroll.
+    let small = [TaskRecord(id: "0", title: "Test", state: "done", started: Date(), ended: Date(), mode: "background")]
+    state.tasks = small
     let limit: CGFloat = 937  // CommandBox.maxHeight on a 1920x1080 display with the Dock
     let host = PopoverView(state: state, maximumHeight: limit).makeController()
     // AppKit places the popover from this size, before the first window layout.
@@ -64,6 +66,6 @@ import Testing
     let document = try #require(scroll.documentView)
     document.scrollToVisible(CGRect(x: 0, y: document.frame.maxY - 1, width: 1, height: 1))
     #expect(scroll.documentVisibleRect.maxY >= document.frame.maxY - 1, "the last step is reachable")
-    state.tasks = []
+    state.tasks = small
     #expect(try await settle(overflow: false) == idle)
 }

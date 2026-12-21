@@ -52,10 +52,10 @@ import Testing
         #expect(!said.full.contains("turn off") && !said.full.contains("choose Cloud"))
     }
 
-    @Test func onboardingSaysASpeechModelKeepsLiveOff() {
+    @Test func setupSaysTheVoiceStaysOnThisMac() {
         let state = onboardingState()
         #expect(!OnboardingView(state: state, flow: .walked(to: .voice)).speechNote.contains("Live"))
         state.speechModel = "whisper:small"
-        #expect(OnboardingView(state: state, flow: .walked(to: .voice)).speechNote.contains("Live mode stays off"))
+        #expect(OnboardingView(state: state, flow: .walked(to: .voice)).speechNote.contains("Your voice stays on this Mac"))
     }
 }

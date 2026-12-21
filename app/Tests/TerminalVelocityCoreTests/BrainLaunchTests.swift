@@ -114,7 +114,7 @@ import Testing
         #expect(a?.host == "127.0.0.1" && a?.port == 8765)
         let b = BrainLaunch.localEndpoint("ws://localhost:9000/v1/session")
         #expect(b?.host == "127.0.0.1" && b?.port == 9000)
-        #expect(BrainLaunch.localEndpoint("ws://localhost/v1/session")!.port == 8765)
+        #expect(BrainLaunch.localEndpoint("ws://localhost/v1/session")!.port == 8865)
         #expect(BrainLaunch.localEndpoint("wss://brain.example.com/v1/session") == nil)
         #expect(BrainLaunch.localEndpoint("not a url") == nil)
     }

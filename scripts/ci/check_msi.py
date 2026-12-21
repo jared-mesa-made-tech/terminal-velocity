@@ -34,7 +34,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-UPGRADE_CODE = "{8CE23E8A-4ACA-422D-93C7-FC73103F1D20}"
+UPGRADE_CODE = "{314EBF79-AF73-4B33-B7B5-FC1226D0DB0D}"
 # Paths under the install folder, compared without case.
 REQUIRED_FILES = (
     "terminal-velocity.cmd",

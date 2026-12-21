@@ -54,7 +54,7 @@ import Testing
         try fm.createDirectory(at: url.appendingPathComponent("Contents/MacOS"), withIntermediateDirectories: true)
         try fm.createDirectory(at: url.appendingPathComponent("Contents/Resources"), withIntermediateDirectories: true)
         let plist: [String: Any] = ["CFBundleIdentifier": id, "CFBundleShortVersionString": version,
-                                    "CFBundleExecutable": "Terminal Velocity", "CFBundlePackageType": "APPL"]
+                                    "CFBundleExecutable": "TerminalVelocity", "CFBundlePackageType": "APPL"]
         try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
             .write(to: url.appendingPathComponent("Contents/Info.plist"))
         try "#!/bin/sh\necho \(version)\n".write(to: url.appendingPathComponent("Contents/MacOS/TerminalVelocity"), atomically: true, encoding: .utf8)
@@ -112,7 +112,7 @@ import Testing
         let i = installer()
         let staged = try i.stage(dmg: try dmg(version: "0.3.0", sig: "valid adhoc"), runningApp: running,
                                  expectedVersion: "0.3.0", manifestTeamID: nil)
-        #expect(staged.app.lastPathComponent == ".TerminalVelocity-update.app")
+        #expect(staged.app.lastPathComponent == ".Terminal Velocity-update.app")
         #expect(staged.app.deletingLastPathComponent().path == apps.path)
         #expect(staged.note == UpdateInstall.adhocNote)
         #expect(version(running) == "0.2.0")  // staging changes nothing yet

@@ -19,7 +19,7 @@ private func apply(_ f: inout OnboardingFlow, _ m: Move, _ facts: OnboardingFlow
 @Test func threeStepsThenAnOptionalPractice() {
     #expect(OnboardingStep.allCases == [.agent, .share, .permissions, .voice, .practice])
     #expect(OnboardingStep.allCases.filter(\.isGate) == [.share, .permissions])
-    #expect(OnboardingTab.allCases.map(\.name) == ["Agent", "Permissions", "Voice"])
+    #expect(OnboardingTab.allCases.map(\.name) == ["Claude Code", "Permissions", "Voice"])
     #expect(OnboardingStep.allCases.map(\.tab) == [.agent, .agent, .permissions, .voice, nil])
     #expect(OnboardingFlow(step: .share).position == "Step 1 of 3")
     #expect(OnboardingFlow(step: .voice).position == "Step 3 of 3")
@@ -64,14 +64,14 @@ private func apply(_ f: inout OnboardingFlow, _ m: Move, _ facts: OnboardingFlow
 
 @Test func skipNeverSkipsConsentOrThePermissionCheck() {
     var agent = OnboardingFlow()
-    #expect(agent.skipTarget(noConsent) == .share)
-    #expect(apply(&agent, .skip, noConsent) && agent.step == .share)
+    #expect(agent.skipTarget(noConsent) == nil)  // Claude Code is needed: its page cannot be skipped
+    #expect(!apply(&agent, .skip, noConsent) && agent.step == .agent)
     #expect(!OnboardingFlow(step: .share).canSkip)
     #expect(!OnboardingFlow(step: .permissions).canSkip)
     var share = OnboardingFlow(step: .share)
     #expect(!apply(&share, .skip, consent) && share.step == .share)
     var f = OnboardingFlow()
-    #expect(apply(&f, .skip, noConsent) && f.step == .share)
+    #expect(apply(&f, .next, noConsent) && f.step == .share)
     #expect(apply(&f, .next, consent) && f.step == .permissions)
     #expect(!apply(&f, .skip, consent) && f.step == .permissions)
     #expect(apply(&f, .next, consent) && f.step == .voice)
@@ -130,7 +130,7 @@ private func apply(_ f: inout OnboardingFlow, _ m: Move, _ facts: OnboardingFlow
     #expect(f.canEnter(.practice, consent))
     #expect(!f.canEnter(.practice, noConsent))
     #expect(!f.canEnter(.voice, noConsent))
-    #expect(apply(&f, .skip, noConsent) && f.step == .share)
+    #expect(apply(&f, .next, noConsent) && f.step == .share)
     #expect(!apply(&f, .next, noConsent))
     #expect(!f.maySend(noConsent))
     #expect(apply(&f, .next, consent))
@@ -148,7 +148,7 @@ private func apply(_ f: inout OnboardingFlow, _ m: Move, _ facts: OnboardingFlow
     #expect(f.step == .permissions)
     #expect(apply(&f, .back, consent) && f.step == .share)
     #expect(apply(&f, .back, consent) && f.step == .agent)
-    #expect(f.canSkip)
+    #expect(!f.canSkip)
 }
 
 @Test func aRelaunchResumesWhereTheFirstRunLeftOff() {

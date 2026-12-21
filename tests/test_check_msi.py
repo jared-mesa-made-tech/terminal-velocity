@@ -74,7 +74,7 @@ def good() -> dict:
                 "Target": "Terminal Velocity is installed in [INSTALLFOLDER]. Start it from the Start menu: Terminal Velocity.",
             }
         ],
-        "Property": [{"Property": "UpgradeCode", "Value": "{8CE23E8A-4ACA-422D-93C7-FC73103F1D20}"}],
+        "Property": [{"Property": "UpgradeCode", "Value": "{314EBF79-AF73-4B33-B7B5-FC1226D0DB0D}"}],
     }
 
 

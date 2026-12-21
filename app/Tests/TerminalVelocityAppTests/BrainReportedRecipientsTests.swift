@@ -34,7 +34,7 @@ struct BrainReportedRecipientsTests {
         let (state, _, disclosed) = connected(SessionCreated(
             session: "s-hand", provider: "ollama:qwen2.5vl:7b", decider: "openai:gpt-6-luna",
             stt: "openai:gpt-4o-mini-transcribe", voice_local: false))
-        #expect(state.recipients(includeLive: false) == ["OpenAI"])
+        #expect(state.recipients(includeLive: false) == ["OpenAI", "Anthropic"])
         #expect(state.disclosureText.contains("OpenAI"))
         #expect(!state.disclosureAccepted && state.needsDisclosure && disclosed() == 1)
         #expect(state.session == nil && state.status == .off)
@@ -49,7 +49,7 @@ struct BrainReportedRecipientsTests {
         let (state, _, _) = connected(SessionCreated(
             session: "s-stt", provider: "ollama:qwen2.5vl:7b", decider: "local",
             stt: "openai:gpt-4o-mini-transcribe", voice_local: false))
-        #expect(state.recipients(includeLive: false) == ["OpenAI"])
+        #expect(state.recipients(includeLive: false) == ["OpenAI", "Anthropic"])
         #expect(state.session == nil)
     }
 
@@ -61,7 +61,7 @@ struct BrainReportedRecipientsTests {
         let (state, s, disclosed) = connected(SessionCreated(
             session: "s-app", provider: "openrouter:google/gemini-3.1-flash-lite", decider: "local",
             stt: "off", voice_local: false), provider: "OpenRouter", model: "google/gemini-3.1-flash-lite")
-        #expect(state.recipients(includeLive: false) == ["OpenRouter (Google model)"])
+        #expect(state.recipients(includeLive: false) == ["OpenRouter (Google model)", "Anthropic"])
         #expect(state.disclosureAccepted && disclosed() == 0)
         #expect(state.status == .connected && state.session === s)
     }
@@ -70,7 +70,7 @@ struct BrainReportedRecipientsTests {
         let (state, s, disclosed) = connected(SessionCreated(
             session: "s-loc", provider: "ollama:qwen2.5vl:7b", decider: "local",
             stt: "openai:gpt-4o-mini-transcribe", voice_local: true))
-        #expect(state.recipients(includeLive: false).isEmpty)
+        #expect(state.recipients(includeLive: false) == ["Anthropic"])  // Claude, always named
         #expect(state.disclosureAccepted && disclosed() == 0)
         #expect(state.status == .connected && state.session === s)
         #expect(state.pendingText.isEmpty)  // sent
@@ -78,7 +78,7 @@ struct BrainReportedRecipientsTests {
 
     @Test func anOlderBrainWithoutSpeechToTextNamesItAsUnknown() {
         let (state, _, disclosed) = connected(SessionCreated(session: "s-old", provider: "ollama:qwen2.5vl:7b", decider: "local"))
-        #expect(state.recipients(includeLive: false) == ["an unknown speech-to-text service"])
+        #expect(state.recipients(includeLive: false) == ["an unknown speech-to-text service", "Anthropic"])
         #expect(state.session == nil && disclosed() == 1)
         // With the voice on this Mac it has nothing to name.
         let (here, s, _) = connected(SessionCreated(session: "s-old2", provider: "ollama:qwen2.5vl:7b", decider: "local",

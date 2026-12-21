@@ -46,6 +46,7 @@ func onboardingState() -> AppState {
     s.keyIsSaved = { _ in false }
     s.chatgptSignIn = .chatgpt  // no `codex` process in tests
     s.agentAccounts = [.codex: .signedIn, .claude: .missing, .antigravity: .missing]  // no CLI runs in tests
+    s.terminalVelocity.account = .signedIn
     s.speechModel = ""
     s.provider = "OpenAI"
     s.model = "gpt-6-luna"
@@ -77,18 +78,16 @@ func spoken(_ step: OnboardingStep, _ state: AppState) async -> [OBAccessibility
 
 /// What each screen must give VoiceOver, controls and text.
 let expectedLabels: [OnboardingStep: [String]] = [
-    .agent: ["Step 1 of 3: Agent", "Pick your agent", "See it work first: try scroll down", "Signed in on this Mac", "Use ChatGPT", "Check again",
-             "Configure manually", "Just looking? Use the Demo model", "Skip", "Continue"],
-    .share: ["Step 1 of 3: Agent, what is sent", "What is sent, and to whom", "Terminal Velocity sends your screen",
+    .agent: ["Step 1 of 3: Claude Code", "Connect Claude Code", "Test Claude", "Continue"],
+    .share: ["Step 1 of 3: Claude Code, what is sent", "What is sent, and to whom", "Terminal Velocity sends your screen",
              "Share: Whole screen", "Share: Private mode: one app", "Back", "I understand"],
     .permissions: ["Step 2 of 3: Permissions", "Let Terminal Velocity see, hear and act", "Accessibility: ", "Screen Recording: ",
                    "Microphone: ", "Back", "Continue"],
     .voice: ["Step 3 of 3: Voice", "Talk to it", "to talk, in any app", "Speech to text", "Download Parakeet v3",
-             "Cloud speech to text", "Also speak replies", "Reply voice: On this Mac", "Reply voice: OpenAI",
-             "Play a test reply", "Skip", "Continue"],
-    .practice: ["Practice, optional", "Try it safely", "Show me", "Practice: ", "on your screen", "Mode: Background",
-                "Mode: Guide", "Press Escape twice to stop everything", "asks first", "to open Terminal Velocity from any app",
-                "Open Terminal Velocity at login", "Remember my recent tasks", "Back", "Done"],
+             "Skip", "Continue"],
+    .practice: ["Practice, optional", "Ready to go", "Mouse: Background", "Mouse: Drive", "Ask what is on my screen",
+                "Press Escape twice to stop everything", "asks first", "to open Terminal Velocity from any app",
+                "Open Terminal Velocity at login", "Back", "Done"],
 ]
 
 @MainActor
@@ -126,21 +125,12 @@ let expectedLabels: [OnboardingStep: [String]] = [
 }
 
 @MainActor
-@Test func theAgentPageOffersSignedInAccountsBeforeManualSetup() async {
+@Test func theFirstPageAsksForTheOneThingMissing() async {
     let state = onboardingState()
-    var labels = await spoken(.agent, state).map(\.label)
-    #expect(labels.contains("Use ChatGPT") && labels.contains("Configure manually"))
-    // Folded while an account is signed in and no key is saved: no key field yet.
-    #expect(!labels.contains("OpenAI API key"))
-    // Nothing signed in: the manual setup is open, with the checked key field.
-    state.agentAccounts = [.codex: .signedOut, .claude: .missing, .antigravity: .timedOut]
-    labels = await spoken(.agent, state).map(\.label)
-    #expect(!labels.contains("Use ChatGPT"))
-    #expect(labels.contains("No signed-in agent found on this Mac. Set one up below."))
-    #expect(labels.contains("OpenAI API key") && labels.contains("Check and save key"))
-    // A Claude sign-in leads to an Anthropic key, never to the Claude plan.
-    state.agentAccounts = [.codex: .missing, .claude: .signedIn, .antigravity: .missing]
-    labels = await spoken(.agent, state).map(\.label)
-    #expect(labels.contains("Add Anthropic key"))
-    #expect(!labels.contains { $0.hasPrefix("Use Claude") })
+    let buttons = ["Install Claude Code", "Sign in to Claude", "Test Claude"]
+    for (account, want) in [(AgentAccount.missing, "Install Claude Code"), (.signedOut, "Sign in to Claude"), (.signedIn, "Test Claude")] {
+        state.terminalVelocity.account = account
+        let controls = await spoken(.agent, state).filter(\.control).map(\.label)
+        #expect(controls.filter(buttons.contains) == [want])
+    }
 }

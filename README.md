@@ -2,13 +2,13 @@
 
 <h1 align="center">Terminal Velocity</h1>
 
-**Talk to your Mac and Claude does it. Built for speed.** A macOS app that runs on your own Claude account. No API key.
+**Talk to your Mac and Claude does it. Tuned for speed.** A macOS app that runs on your own Claude account. No API key.
 
 <p><img src="assets/panel.png" width="340" alt="The Terminal Velocity panel"> <img src="assets/setup.png" width="440" alt="The first setup page"></p>
 
 Press ⌃Space and say what you want. It happens on your screen. Press again to stop.
 
-- **Built for speed.** It starts moving about a second after it gets your words, and a sentence is sent while you are still
+- **Tuned for speed.** It starts moving about a second after it gets your words, and a sentence is sent while you are still
   saying the next one.
 - **Runs on Claude Code.** One live session on Claude Haiku stays ready in the background, on your own Claude account.
 - **Hands-free.** Press once, then talk and pause. It sends each sentence and keeps listening. You can type instead.

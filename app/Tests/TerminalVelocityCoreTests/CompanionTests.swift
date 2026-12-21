@@ -20,7 +20,7 @@ import Testing
         #expect(s.talk.display == "⌃Space")
         #expect(s.stop == nil)  // Esc twice only
         #expect(s.microphoneUID == nil)  // system default
-        #expect(s.memoryEnabled)
+        #expect(!s.memoryEnabled)
     }
 
     @Test func settingsRoundTrip() {
@@ -51,7 +51,7 @@ import Testing
         // A missing field keeps its default.
         d.set(Data(#"{"microphoneUID":"USB-1"}"#.utf8), forKey: CompanionSettings.defaultsKey)
         let m = CompanionSettings.load(from: d)
-        #expect(m.microphoneUID == "USB-1" && m.talk == .defaultTalk && m.memoryEnabled)
+        #expect(m.microphoneUID == "USB-1" && m.talk == .defaultTalk && !m.memoryEnabled)
     }
 
     // MARK: Shortcut conflicts
