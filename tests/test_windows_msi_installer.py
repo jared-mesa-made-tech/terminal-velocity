@@ -329,7 +329,7 @@ def test_ci_and_release_install_check_and_remove_the_msi():
         assert job.index("build-msi.ps1") < job.index("check-msi.ps1"), name
     for needle in (
         'DisplayName -ceq "Terminal Velocity"',
-        "Start Menu\\Programs\\TerminalVelocity.lnk",
+        "Start Menu\\Programs\\Terminal Velocity.lnk",
         'Join-Path $InstallDir "terminal-velocity.cmd"',
         "/qn",
         "/l*v",
