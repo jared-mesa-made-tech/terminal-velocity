@@ -1,4 +1,6 @@
-# Terminal Velocity
+<p align="center"><img src="assets/icon.png" width="140" alt="Terminal Velocity logo: an orange comet with a cream center"></p>
+
+<h1 align="center">Terminal Velocity</h1>
 
 **Talk to your Mac and Claude does it. Built for speed.** A macOS app that runs on the Claude Code you already have. No API key.
 
