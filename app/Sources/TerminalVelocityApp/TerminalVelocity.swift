@@ -149,6 +149,12 @@ final class TerminalVelocity: ObservableObject {
     }
 
     /// At app launch: start it again when it was on.
+    /// The look of a running session, for pictures of the panel; starts nothing.
+    func showReady() {
+        account = .signedIn
+        running = true
+    }
+
     func resume() {
         checkAccount()
         if on { start() }

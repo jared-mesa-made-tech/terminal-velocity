@@ -90,11 +90,15 @@ class EarlyTranscriber:
     after_margin_db: float = 6.0  # quiet is at most this far above the floor ...
     after_min_db: float = SILENCE_DBFS + 3.0  # ... or at most this loud
     noise_db: float = -60.0
-    # Quiet is also anything this far under the speaker's own level in this recording (None: off). Rooms are rarely
-    # below the fixed limits above (a fan, a laptop's microphone), and then no pause was ever found.
+    # Quiet is also anything this far under the speaker's own level in this recording (None: off), and under
+    # `quiet_db`, the level the Mac app's own pause detection uses (AppState.hfVoiceLevel 0.35 = -32.5 dBFS). Rooms are
+    # rarely below the fixed limits above (a fan, a laptop's microphone), and then no pause was ever found.
     under_voice_db: float | None = None
+    quiet_db: float = -32.5
     stats: EarlyStats = field(default_factory=EarlyStats)
     voice_db: float = -120.0  # the speaker's level: rises fast, falls slowly
+    pause_db: float = 0.0  # the quietest stretch since they began to speak
+    _smooth: float = -120.0
     _heard: bool = False
     _silent: int = 0  # samples of quiet since the last voiced window
     _snap_len: int | None = None  # bytes of the recording the running transcription covers
@@ -110,8 +114,13 @@ class EarlyTranscriber:
         """ "voice", "sound" (under the voice threshold, above the room) or "quiet"."""
         db = rms_dbfs(window)
         self.voice_db += 0.3 * (db - self.voice_db) if db > self.voice_db else -0.02
-        if self.under_voice_db is not None and self._heard and db < self.voice_db - self.under_voice_db:
-            return "quiet"
+        self._smooth += (0.4 if self._smooth > -119 else 1.0) * (
+            db - self._smooth
+        )  # one key press or click is not speech
+        if self.under_voice_db is not None and self._heard:
+            self.pause_db = min(self.pause_db, self._smooth)
+            if self._smooth < min(self.quiet_db, self.voice_db - self.under_voice_db):
+                return "quiet"
         if db > max(self.min_db, self.noise_db + self.margin_db):
             return "voice"
         sound = db > max(self.after_min_db, self.noise_db + self.after_margin_db)

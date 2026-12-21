@@ -29,7 +29,14 @@ enum Shots {
         let state = sample()
         let w: NSWindow
         switch name {
-        case "popover", "popover-demo":
+        case "popover", "popover-demo", "popover-idle":
+            if name == "popover-idle" {  // the README picture: ready, with no sample tasks
+                state.tasks = []
+                state.label = .idle
+                state.driveConsent = true
+                state.mode = .drive
+                state.terminalVelocity.showReady()
+            }
             if name == "popover-demo" {  // the Demo model with a Codex CLI signed in
                 state.provider = "Demo"
                 state.model = "demo"
@@ -39,6 +46,7 @@ enum Shots {
                 state.keyIsSaved = { _ in false }
             }
             let host = NSHostingView(rootView: PopoverView(state: state)
+                .environment(\.controlActiveState, .key)
                 .background(P.surface)
                 .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.popover))
                 .overlay(RoundedRectangle(cornerRadius: Theme.Radius.popover).stroke(P.hairline, lineWidth: 0.5)))

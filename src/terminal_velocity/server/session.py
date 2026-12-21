@@ -685,7 +685,7 @@ class Session:
                 self.early = EarlyTranscriber(make_stt(self.cfg.stt, self.cfg), 24000)
                 if os.path.exists(talk_flag()):
                     # Whatever is said after a pause is sent on as well, so a pause may be judged against the voice.
-                    self.early.under_voice_db, self.early.pause_ms = 16.0, 350
+                    self.early.under_voice_db, self.early.pause_ms = 8.0, 350
             except Exception:
                 return  # a bad setting or STT: transcribe at release as before
         self.early.feed(payload, self.audio)
@@ -748,7 +748,8 @@ class Session:
             if early is not None and early._heard and os.path.exists(talk_flag()):
                 # Levels only, never words: shows why a sentence was or was not sent before the recording ended.
                 log(
-                    f"talk: early {'sent' if sent else 'not sent'} (voice {early.voice_db:.0f} dB, room {early.noise_db:.0f} dB)"
+                    f"talk: early {'sent' if sent else 'not sent'} (voice {early.voice_db:.0f} dB, "
+                    f"pause {early.pause_db:.0f} dB, {early.stats.started} tries)"
                 )
             if text is None and early is not None:
                 # Started in the pause before release; None when they spoke

@@ -311,7 +311,7 @@ def test_a_request_stopped_while_the_picture_is_taken_is_not_sent():
     assert asyncio.run(run()) == []
 
 
-@pytest.mark.parametrize("room_db", [-60, -46, -38])
+@pytest.mark.parametrize("room_db", [-60, -46, -35])
 def test_a_pause_is_found_in_a_noisy_room(room_db):
     """Judged against fixed levels, a fan or a laptop microphone hid every pause and nothing was sent early."""
     import random
@@ -336,6 +336,6 @@ def test_a_pause_is_found_in_a_noisy_room(room_db):
                 await asyncio.sleep(0)
         return e.stats.started, await e.take()
 
-    assert asyncio.run(started(16.0)) == (1, "Open the calculator.")
+    assert asyncio.run(started(8.0)) == (1, "Open the calculator.")
     if room_db > -50:
         assert asyncio.run(started(None))[0] == 0  # the fixed limits alone never see this pause
