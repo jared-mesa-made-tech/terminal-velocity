@@ -6,7 +6,7 @@
 
 <p><img src="assets/panel.png" width="340" alt="The Terminal Velocity panel"> <img src="assets/setup.png" width="440" alt="The first setup page"></p>
 
-Press ⌃Space, say "open Calculator and work out 12 times 34", and it happens on your screen. Press again to stop.
+Press ⌃Space and say what you want. It happens on your screen. Press again to stop.
 
 - **Built for speed.** It starts moving about a second after it gets your words, and a sentence is sent while you are still
   saying the next one.

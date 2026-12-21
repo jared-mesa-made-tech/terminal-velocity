@@ -14,7 +14,11 @@ import hashlib
 import sys
 from pathlib import Path
 
-INSTALLERS = ("TerminalVelocity-macOS.dmg", "TerminalVelocity-linux-x86_64.AppImage", "TerminalVelocity-windows-x64.msi")
+INSTALLERS = (
+    "TerminalVelocity-macOS.dmg",
+    "TerminalVelocity-linux-x86_64.AppImage",
+    "TerminalVelocity-windows-x64.msi",
+)
 ALLOWED = frozenset(INSTALLERS + ("terminal-velocity.rb", "terminal-velocity-sbom.spdx.json", "SHA256SUMS"))
 
 
