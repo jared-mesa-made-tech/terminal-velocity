@@ -179,12 +179,42 @@ class WireGate(SafetyGate):
         "com.facebook.archon",
         "com.openai.chat",
         "com.anthropic.claudefordesktop",
+        # Windows: the program's file name (front_app)
+        "discord.exe",
+        "slack.exe",
+        "whatsapp.exe",
+        "whatsapp.root.exe",
+        "telegram.exe",
+        "ms-teams.exe",
+        "teams.exe",
+        "outlook.exe",
+        "olk.exe",
+        "hxoutlook.exe",
+        "thunderbird.exe",
+        "zoom.exe",
+        "signal.exe",
+        "messenger.exe",
+        "chatgpt.exe",
+        "claude.exe",
     )
 
-    BROWSERS = ("com.google.Chrome", "com.apple.Safari", "company.thebrowser.Browser", "org.mozilla.firefox")
+    BROWSERS = (
+        "com.google.Chrome",
+        "com.apple.Safari",
+        "company.thebrowser.Browser",
+        "org.mozilla.firefox",
+        "chrome.exe",
+        "msedge.exe",
+        "firefox.exe",
+        "brave.exe",
+    )
 
     @staticmethod
     def front_app():
+        if sys.platform == "win32":
+            from .._win32 import front_exe
+
+            return front_exe()
         try:
             import AppKit
 
@@ -202,7 +232,12 @@ class WireGate(SafetyGate):
             return False
         if cmd is not None and cmd.raw.strip() in ("press delete", "press forwarddelete") and front in self.BROWSERS:
             return True
-        if cmd is not None and cmd.raw.strip().lower() in ("press cmd+w", "press cmd+q"):
+        if cmd is not None and cmd.raw.strip().lower() in (
+            "press cmd+w",
+            "press cmd+q",
+            "press ctrl+w",
+            "press alt+f4",
+        ):
             # Closing a tab or window, or quitting an app: an app with unsaved work shows its own Save dialog,
             # and a closed tab comes back with cmd+shift+t. Asking first made every "close it" a second question.
             return True

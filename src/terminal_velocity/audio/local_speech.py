@@ -18,6 +18,7 @@ import asyncio
 import hashlib
 import importlib.metadata
 import os
+import platform
 import shutil
 import sys
 import tempfile
@@ -347,6 +348,10 @@ class Model:
         opts = ort.SessionOptions()
         opts.intra_op_num_threads = min(THREADS, os.cpu_count() or 1)
         opts.log_severity_level = 3
+        if platform.machine().lower() in ("amd64", "x86_64"):
+            # Processors without VNNI (an i9-9900K) overflow in the 8-bit layers and mishear plain words
+            # ("open the calculator" became "open the cow to later"). This keeps the sums exact.
+            opts.add_session_config_entry("session.x64quantprecision", "1")
         self.np, self.spec = np, spec
         self.options = {"language": language(m.languages)} if m.languages else {}
         self.asr = onnx_asr.load_model(

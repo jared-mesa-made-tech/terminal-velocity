@@ -21,6 +21,9 @@ use crate::protocol::*;
 use crate::safety::{self, ConfirmPolicy, Decision, InputArbiter, UserEvent};
 use crate::transport::{Incoming, Transport};
 
+/// Opens an installed app by name and returns the name it found.
+pub type Opener = fn(&str) -> Result<String, String>;
+
 #[derive(Debug, Clone)]
 pub struct ClientConfig {
     /// `client` in session.create, e.g. "terminal-velocity-windows/0.2".
@@ -36,6 +39,8 @@ pub struct ClientConfig {
     /// the owner proof and fails unless the brain proves the same token, so
     /// nothing is captured for a program that only holds the port.
     pub owner_token: Option<String>,
+    /// Starts or brings forward an installed app by name (`open "App"`), in Drive only. None: this client cannot.
+    pub opener: Option<Opener>,
 }
 
 impl ClientConfig {
@@ -48,6 +53,7 @@ impl ClientConfig {
             confirm: ConfirmPolicy::Deny,
             platform: platform_of(client_name).map(str::to_string),
             owner_token: None,
+            opener: None,
         }
     }
 }
@@ -644,7 +650,10 @@ impl<T: Transport> Client<T> {
         if self.cfg.mode == Mode::DryRun {
             return Ok(json!({ "via": "dry-run", "planned": ["open"] }));
         }
-        Err("bad_command: this client cannot open apps or folders yet".into())
+        match self.cfg.opener {
+            Some(open) if self.cfg.mode == Mode::Drive => open(name).map(|app| json!({ "via": "launch", "app": app })),
+            _ => Err("bad_command: this client cannot open apps or folders yet".into()),
+        }
     }
 
     fn run_element(&mut self, c: &WireCommand, line: &Line) -> Result<Value, String> {

@@ -1593,6 +1593,8 @@ def build_parser() -> argparse.ArgumentParser:
     mcp = sub.add_parser("mcp", help="expose local brain tools over stdio or HTTP")
     mcp.add_argument("--http", metavar="127.0.0.1:8766")
     mcp.set_defaults(func=cmd_mcp)
+    app = sub.add_parser("app", help="the Windows app: tray icon, Control+Space, setup")
+    app.set_defaults(func=lambda _: __import__("terminal_velocity.winapp.app", fromlist=["main"]).main())
     tv = sub.add_parser("talk", help="Terminal Velocity: a live Claude session (Haiku by default) drives the Mac fast")
     tv.add_argument("--model", default=None, help="Claude model id (default claude-haiku-5-5)")
     tv.add_argument("--exit-with-parent", action="store_true", help="quit when the app that started it quits")

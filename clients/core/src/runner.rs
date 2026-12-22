@@ -19,7 +19,7 @@ use crate::fakes;
 use crate::owner;
 use crate::privacy::{CaptureScope, TargetBinding, private_display};
 use crate::protocol::{BrainEvent, DEFAULT_BRAIN_URL, Mode};
-use crate::session::{ANOTHER_TERMINAL_VELOCITY, Client, ClientConfig, UserMonitor};
+use crate::session::{ANOTHER_TERMINAL_VELOCITY, Client, ClientConfig, Opener, UserMonitor};
 use crate::transport::{Transport, WsTransport};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -33,6 +33,10 @@ pub struct Args {
     /// Accept the recipients the run names without being asked (real runs
     /// ask in the terminal before the first frame).
     pub yes: bool,
+    /// Stay connected until Esc twice or the brain goes away: the app runs this, and requests come through the brain.
+    pub stay: bool,
+    /// The user agreed in the app that it may use their real mouse and keyboard.
+    pub allow_drive: bool,
 }
 
 pub fn parse_args(args: &[String]) -> Result<Args, String> {
@@ -44,6 +48,8 @@ pub fn parse_args(args: &[String]) -> Result<Args, String> {
         fake: false,
         seconds: 30,
         yes: false,
+        stay: false,
+        allow_drive: false,
     };
     let mut it = args.iter();
     while let Some(flag) = it.next() {
@@ -56,20 +62,16 @@ pub fn parse_args(args: &[String]) -> Result<Args, String> {
             "--seconds" => a.seconds = value()?.parse().map_err(|_| "seconds must be a number")?,
             "--fake" => a.fake = true,
             "--yes" => a.yes = true,
+            "--stay" => a.stay = true,
+            "--allow-drive" => a.allow_drive = true,
             "--help" | "-h" => return Err(USAGE.into()),
             other => return Err(format!("unknown argument {other}\n{USAGE}")),
         }
     }
-    // TODO(drive): drive stays refused until (1) a consent flow exists and
-    // (2) the drive fixes from the #55 review have run on a real Windows
-    // desktop: held keys left out of the modifier guard and released on Esc
-    // twice, takeover, a cut-short SendInput and exit (plan::Held,
-    // Input::release_all, Client's Drop); takeover firing while a batch runs
-    // (Client::poll_user before every command); drive points and keys
-    // refused outside the target in Private mode (keys::require_on_target).
-    // All are built and tested with fakes; none has run on Windows yet.
-    if a.mode == Mode::Drive {
-        return Err("drive mode needs the app's consent flow, which this headless client does not have".into());
+    // Drive uses the real mouse and keyboard: only the app asks for that, and passes the user's yes on. Typed by hand,
+    // one flag is never enough.
+    if a.mode == Mode::Drive && !(a.stay && a.allow_drive) {
+        return Err("drive mode needs the user's yes, which the Terminal Velocity app asks for".into());
     }
     // Background acts only on a bound app, and only --private binds one: a full
     // screen session would answer every acting line with no_target_app (#1155).
@@ -167,6 +169,8 @@ pub struct RunHooks {
     /// the bundled brain). None: the token a launcher put in the environment
     /// for this brain URL, if any (`owner::from_env`).
     pub owner_token: Option<String>,
+    /// How this system opens an installed app (`ClientConfig::opener`).
+    pub opener: Option<Opener>,
 }
 
 impl RunHooks {
@@ -178,6 +182,7 @@ impl RunHooks {
             user_events: Box::new(Vec::new),
             consent: None,
             owner_token: None,
+            opener: None,
         }
     }
 }
@@ -215,6 +220,8 @@ pub fn run_with_output(
     cfg.owner_token = hooks.owner_token.clone().or_else(|| owner::from_env(&a.brain));
     let verified = cfg.owner_token.is_some();
     cfg.mode = a.mode;
+    cfg.drive_consent = a.allow_drive;
+    cfg.opener = hooks.opener;
     if let Some(name) = &a.private {
         // Select once. Capture still checks the bound instance on every frame.
         let display = if cfg.platform.as_deref() == Some("windows") {
@@ -248,10 +255,10 @@ pub fn run_with_output(
     // Start menu check) only checks the connection and sends no frame. The
     // binaries give such a run the fake backends, so no screen backend (on
     // Wayland, the screen-share dialog) is even opened.
-    let Some(text) = &a.text else {
+    if a.text.is_none() && !a.stay {
         output(NO_SCREEN_SENT.into());
         return Ok(());
-    };
+    }
     // Real runs: the user accepts the recipients before the first frame.
     if let Some(gate) = &mut hooks.consent {
         // A brain on another machine receives the screen itself.
@@ -268,6 +275,12 @@ pub fn run_with_output(
         // no trace: the run exited 0 with nothing on screen (#793).
         output("first capture sent no frame".into());
     }
+    let Some(text) = a.text.as_deref().filter(|_| !a.stay) else {
+        output("ready".into());
+        let ended = stay(&mut c, &mut output);
+        c.release_input();
+        return ended;
+    };
     c.send_text(text)?;
     let start = Instant::now();
     let outcome = wait_for_task(&mut c, Duration::from_secs(a.seconds), || start.elapsed());
@@ -301,6 +314,39 @@ pub fn run_with_output(
         output(line);
     }
     outcome
+}
+
+/// How often a staying session sends the screen.
+const STAY_FRAME: Duration = Duration::from_millis(220);
+
+/// Serve the brain until the user presses Esc twice (Ok, said as `stopped`) or the connection ends (its error). What
+/// the app shows goes out as lines as it happens: `say:`, `label:` and `log:`.
+fn stay<T: Transport>(c: &mut Client<T>, output: &mut impl FnMut(String)) -> Result<(), String> {
+    let mut last_frame = Instant::now();
+    loop {
+        c.poll_user()?;
+        if !c.stopped() {
+            c.pump(Duration::from_millis(15))?;
+        }
+        for s in c.said.drain(..) {
+            output(format!("say: {}", s.replace(['\r', '\n'], " ")));
+        }
+        for l in c.labels.drain(..) {
+            output(format!("label: {l}"));
+        }
+        for line in log_lines("log", c.log.drain(..)) {
+            output(line);
+        }
+        c.results.clear();
+        if c.stopped() {
+            output("stopped".into());
+            return Ok(());
+        }
+        if last_frame.elapsed() >= STAY_FRAME {
+            c.capture_once()?;
+            last_frame = Instant::now();
+        }
+    }
 }
 
 /// Session log lines for the terminal, each with `prefix`. A run whose
@@ -762,6 +808,9 @@ mod tests {
         );
         assert!(parse_args(&s(&["--text", "  "])).is_err());
         assert!(parse_args(&s(&["--mode", "drive"])).is_err());
+        assert!(parse_args(&s(&["--mode", "drive", "--allow-drive"])).is_err());
+        assert!(parse_args(&s(&["--mode", "drive", "--stay"])).is_err());
+        assert!(parse_args(&s(&["--mode", "drive", "--stay", "--allow-drive"])).is_ok());
         assert!(
             parse_args(&s(&["--mode", "background"]))
                 .unwrap_err()

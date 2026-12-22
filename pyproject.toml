@@ -109,6 +109,7 @@ where = ["src"]
 # tested_models.json: the providers catalog. update_keys.json: public keys that
 # sign the update manifest (design: src/terminal_velocity/update.py).
 terminal_velocity = ["tested_models.json", "update_keys.json", "model_picks.json"]
+"terminal_velocity.winapp" = ["icon.ico"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

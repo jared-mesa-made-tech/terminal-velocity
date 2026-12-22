@@ -44,3 +44,25 @@ def ensure_dpi_aware() -> None:
                 "Per-monitor DPI awareness unavailable. Run Terminal Velocity in a fresh Python process."
             )
     _DPI_AWARE = True
+
+
+def front_exe() -> str | None:
+    """The file name of the program in front ("chrome.exe"), lower case; None when Windows does not say."""
+    try:
+        user32, kernel = ctypes.WinDLL("user32"), ctypes.WinDLL("kernel32")
+        user32.GetForegroundWindow.restype = ctypes.c_void_p
+        kernel.OpenProcess.restype = ctypes.c_void_p
+        pid = ctypes.c_ulong()
+        user32.GetWindowThreadProcessId(ctypes.c_void_p(user32.GetForegroundWindow()), ctypes.byref(pid))
+        handle = kernel.OpenProcess(0x1000, False, pid.value)  # PROCESS_QUERY_LIMITED_INFORMATION
+        if not handle:
+            return None
+        try:
+            buf, size = ctypes.create_unicode_buffer(1024), ctypes.c_ulong(1024)
+            if not kernel.QueryFullProcessImageNameW(ctypes.c_void_p(handle), 0, buf, ctypes.byref(size)):
+                return None
+            return buf.value.rsplit("\\", 1)[-1].lower() or None
+        finally:
+            kernel.CloseHandle(ctypes.c_void_p(handle))
+    except (OSError, AttributeError):
+        return None

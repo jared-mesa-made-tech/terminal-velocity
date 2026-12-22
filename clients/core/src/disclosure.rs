@@ -33,7 +33,7 @@ fn company(vendor: &str) -> Option<&'static str> {
         "openrouter" => "OpenRouter",
         "openai" | "openai-responses" | "openai-realtime" | "realtime" | "openai-decisions" | "decisions"
         | "chatgpt" | "codex" => "OpenAI",
-        "anthropic" | "claude" => "Anthropic",
+        "anthropic" | "claude" | "claude-code" => "Anthropic",
         "gemini" | "google" | "gemini-live" | "gemini-computer-use" => "Google",
         "deepseek" => "DeepSeek",
         "dashscope" | "qwen" | "qwen-omni" => "Alibaba Cloud",
@@ -50,7 +50,7 @@ fn model_company(model: &str) -> Option<&'static str> {
     Some(match prefix.to_ascii_lowercase().as_str() {
         "google" => "Google",
         "openai" => "OpenAI",
-        "anthropic" => "Anthropic",
+        "anthropic" | "claude-code" => "Anthropic",
         "meta-llama" | "meta" => "Meta",
         "mistralai" | "mistral" => "Mistral",
         "qwen" => "Alibaba Cloud",

@@ -6,6 +6,7 @@
 //! `terminal-velocity-linux` crates add the real capture, accessibility and input
 //! backends behind the traits in [`backend`].
 
+pub mod apps;
 pub mod backend;
 pub mod consent;
 pub mod disclosure;

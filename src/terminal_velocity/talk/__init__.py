@@ -20,7 +20,7 @@ import time
 from pathlib import Path
 
 from . import recipes
-from .prompt import PROMPT
+from .prompt import prompt_for
 
 PORT = 8870
 DEFAULT_MODEL = "claude-haiku-5-5"
@@ -32,10 +32,29 @@ OVERLAY_NOTE = (
     'click or read, update the card as parts finish, and end with card 1100 60 "Done" @progress. '
     "If you stop early or ask the user something, erase @progress first.)\n"
 )
-LOG = Path("~/Library/Logs/TerminalVelocity/talk-events.log").expanduser()
+WINDOWS = sys.platform == "win32"
+LOG = Path(
+    "~/.terminalvelocity/logs/talk-events.log" if WINDOWS else "~/Library/Logs/TerminalVelocity/talk-events.log"
+).expanduser()
 # A random secret only this user can read. Every request must carry it (header X-Talk-Token): without it any local
 # process, or a web page posting to 127.0.0.1 from the browser, could make the session drive the Mac.
 TOKEN_FILE = Path("~/.terminalvelocity/talk-token").expanduser()
+
+
+def find_claude() -> str | None:
+    """Claude Code: on PATH, where its installer puts it, or the copy the Claude desktop app keeps (newest first)."""
+    name = "claude.exe" if WINDOWS else "claude"
+    found = shutil.which("claude")
+    if found and not found.lower().endswith((".cmd", ".bat")):  # a script would need a shell to run it
+        return found
+    direct = Path.home() / ".local" / "bin" / name
+    if direct.is_file():
+        return str(direct)
+    if WINDOWS and os.environ.get("APPDATA"):
+        copies = Path(os.environ["APPDATA"], "Claude", "claude-code").glob("*/**/claude.exe")
+        newest = max(copies, key=lambda p: p.stat().st_mtime, default=None)
+        return str(newest) if newest else None
+    return None
 
 
 def new_token() -> str:
@@ -92,10 +111,16 @@ class Talk:
             f.write(f"{time.time():.3f} {json.dumps(rec)}\n")
 
     async def brain(self, op: str, **args):
+        request = {"op": op, **args}
         async with asyncio.timeout(2):
-            r, w = await asyncio.open_unix_connection(control_socket(), limit=16 << 20)
+            if WINDOWS:  # a loopback port and a token, in a file only this user can read (server/__init__.py)
+                end = json.loads(Path(control_socket()).read_text(encoding="utf-8"))
+                r, w = await asyncio.open_connection("127.0.0.1", int(end["port"]), limit=16 << 20)
+                request["token"] = end["token"]
+            else:
+                r, w = await asyncio.open_unix_connection(control_socket(), limit=16 << 20)
         try:
-            w.write((json.dumps({"op": op, **args}) + "\n").encode())
+            w.write((json.dumps(request) + "\n").encode())
             await w.drain()
             async with asyncio.timeout(20):
                 return json.loads(await r.readline())
@@ -110,7 +135,7 @@ class Talk:
 
     # --- the Claude session ---------------------------------------------------------------
     async def start(self) -> None:
-        claude = shutil.which("claude") or os.path.expanduser("~/.local/bin/claude")
+        claude = find_claude() or "claude"
         mcp = {
             "mcpServers": {
                 "terminal_velocity": {"command": sys.executable, "args": ["-m", "terminal_velocity.cli", "mcp"]}
@@ -142,7 +167,7 @@ class Talk:
             "--disallowedTools",
             hidden,
             "--append-system-prompt",
-            PROMPT,
+            prompt_for(sys.platform),
         ]
         # Always the account Claude Code is signed in with: a stray API key in the environment would bill that instead.
         env = {k: v for k, v in os.environ.items() if k not in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")}
@@ -155,6 +180,7 @@ class Talk:
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.DEVNULL,
             limit=64 << 20,
+            creationflags=0x08000000 if WINDOWS else 0,  # no console window behind the app
         )
         asyncio.create_task(self.read())
 
@@ -346,9 +372,18 @@ class Talk:
 
 
 async def watch_parent() -> None:
-    parent = os.getppid()
-    while os.getppid() == parent:
-        await asyncio.sleep(2)
+    if WINDOWS:  # a parent's id stays after it ended: wait on the process itself
+        import ctypes
+
+        kernel = ctypes.windll.kernel32
+        kernel.OpenProcess.restype = ctypes.c_void_p
+        handle = kernel.OpenProcess(0x00100000, False, os.getppid())  # SYNCHRONIZE
+        if handle:
+            await asyncio.to_thread(kernel.WaitForSingleObject, ctypes.c_void_p(handle), 0xFFFFFFFF)
+    else:
+        parent = os.getppid()
+        while os.getppid() == parent:
+            await asyncio.sleep(2)
     FLAG.unlink(missing_ok=True)
     os._exit(0)  # the app quit
 
