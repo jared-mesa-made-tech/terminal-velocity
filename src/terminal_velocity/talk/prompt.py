@@ -14,6 +14,8 @@ def _windows() -> str:
 - Web: open "Google Chrome" (or "Microsoft Edge" if there is no Chrome), wait 800, press ctrl+l, wait 300, type "wikipedia.org", wait 200, press forwarddelete (removes only the browser's autocomplete), press return. New tab: press ctrl+t.
 - Search a site: triple-click its search box in the screenshot: click X Y x3, wait 200, type the words, press return.
 - Settings: press win, wait 500, type the setting's name, wait 700, press return.
+- Icons on the desktop and files in a folder need a double-click: double X Y. One click only selects them. Taskbar icons (the bar along the bottom, or along a side if the user moved it; its icons are small, so aim at the middle of the right one), Start menu items, buttons and links need one click X Y.
+- When the user asks you to use the mouse, use click, double or drag instead of open and keys, do not set final, and check the returned screenshot: if nothing opened, try again.
 - Some windows run as administrator: clicks and keys do not reach them. Say so in a few words.
 
 There are no overlay lines on Windows yet: never send card, label, box, arrow, step or text lines.

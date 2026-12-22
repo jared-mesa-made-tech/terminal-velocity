@@ -26,6 +26,50 @@ def python() -> str:
     return str(console if console.is_file() else here)
 
 
+def name_for_taskbar() -> None:
+    """Its own icon on the taskbar, not Python's."""
+    ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("ai.terminalvelocity.app")
+
+
+RUN = r"Software\Microsoft\Windows\CurrentVersion\Run"
+
+
+def starts_with_windows() -> bool:
+    import winreg
+
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN) as key:
+            return bool(winreg.QueryValueEx(key, "Terminal Velocity")[0])
+    except OSError:
+        return False
+
+
+def start_with_windows(on: bool) -> None:
+    import winreg
+
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN, 0, winreg.KEY_SET_VALUE) as key:
+        if on:
+            quiet = Path(sys.executable).with_name("pythonw.exe")
+            command = f'"{quiet}" -m terminal_velocity.cli app'
+            winreg.SetValueEx(key, "Terminal Velocity", 0, winreg.REG_SZ, command)
+        else:
+            try:
+                winreg.DeleteValue(key, "Terminal Velocity")
+            except FileNotFoundError:
+                pass
+
+
+def see_through(window: int, captured: bool = False) -> None:
+    """Clicks pass through this window, it never takes the keyboard, its corners are round, and captures leave it out."""
+    user = ctypes.WinDLL("user32")
+    user.GetAncestor.restype = ctypes.c_void_p
+    top = ctypes.c_void_p(user.GetAncestor(ctypes.c_void_p(window), 2))  # GA_ROOT
+    style = user.GetWindowLongW(top, -20)  # GWL_EXSTYLE: LAYERED | TRANSPARENT | TOOLWINDOW | NOACTIVATE
+    user.SetWindowLongW(top, -20, style | 0x80000 | 0x20 | 0x80 | 0x08000000)
+    user.SetWindowDisplayAffinity(top, 0 if captured else 0x11)
+    ctypes.WinDLL("dwmapi").DwmSetWindowAttribute(top, 33, ctypes.byref(ctypes.c_int(2)), 4)
+
+
 # --- installed apps ---------------------------------------------------------------------------------------------
 def list_apps() -> int:
     """Write the Start menu's apps (name to id) for `open "App"` (clients/core/src/apps.rs)."""

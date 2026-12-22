@@ -91,3 +91,43 @@ def test_the_desktop_apps_claude_code_is_found_newest_first(tmp_path, monkeypatc
         exe.touch()
         os.utime(exe, (1000 + i, 1000 + i))
     assert "2.1.354" in talk.find_claude()
+
+
+def test_a_muted_microphone_is_said_once():
+    from types import SimpleNamespace
+
+    from terminal_velocity.winapp.app import DEAD_CHUNKS, Listening
+
+    said, fed = [], []
+    me = SimpleNamespace(
+        on=True, dead=0, alive=False, say=lambda kind, _: said.append(kind), voice=SimpleNamespace(feed=fed.append)
+    )
+    for _ in range(DEAD_CHUNKS * 2):
+        Listening._chunk(me, bytes(1920))
+    assert said == ["problem"] and len(fed) == DEAD_CHUNKS * 2
+    # A headset that sends pure silence between words is not muted.
+    me.dead, said[:] = 0, []
+    Listening._chunk(me, b"\x00\x10" * 960)
+    for _ in range(DEAD_CHUNKS * 2):
+        Listening._chunk(me, bytes(1920))
+    assert said == []
+
+
+def test_the_comet_is_drawn_and_glides():
+    from terminal_velocity.winapp.cursor import CENTER, CREAM, ORANGE, glide, picture
+
+    image = picture(56)
+    assert image.getpixel((0, 55))[3] == 0  # see-through around it
+    assert image.getpixel((round(CENTER * 2), round(CENTER * 2))) == (*CREAM, 255)
+    assert (*ORANGE, 255) in {image.getpixel((x, x)) for x in range(56)}
+    at = (0.0, 0.0)
+    for _ in range(25):
+        at = glide(at, (100, 50), 0.012)
+    assert 99 < at[0] <= 100 and 49.5 < at[1] <= 50
+
+
+def test_windows_is_told_that_desktop_icons_need_a_double_click():
+    from terminal_velocity.talk.prompt import prompt_for
+
+    assert "need a double-click: double X Y" in prompt_for("win32")
+    assert "need a double-click: double X Y" not in prompt_for("darwin")

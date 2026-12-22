@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import math
 import os
 import queue
 import secrets
@@ -21,13 +22,21 @@ import urllib.request
 from pathlib import Path
 
 from ..audio import local_speech
+from ..audio.vad import rms_dbfs
 from ..talk import find_claude
 from . import system
+from .cursor import Comet, picture
 
+# Quieter than any real room for 8 s of 40 ms chunks, with no sound before it: a muted microphone. Some headsets send
+# pure silence between words, so once anything was heard the microphone is known to work.
+DEAD_DB, DEAD_CHUNKS = -80.0, 200
 SETTINGS = system.HOME / "windows.json"
 LOGS = system.HOME / "logs"
 BRAIN, TALK = 8865, 8870
 MODEL = "claude-haiku-5-5"
+OPENED, CHOSEN = 21, 22  # WM_USER + these: the app was started again while it runs; another shortcut was chosen
+# Tried in order, because another program may own the first: name, MOD_CONTROL (2) | MOD_SHIFT (4), VK_SPACE
+SHORTCUTS = [("Ctrl+Space", 2, 0x20), ("Ctrl+Shift+Space", 2 | 4, 0x20)]
 SPEECH = "parakeet:v3"
 INK, INK2, PAPER, CARD, CLAY, OK = "#FAF9F5", "#C2C0B6", "#262624", "#30302E", "#D97757", "#4FD39A"
 AGREE = (
@@ -156,6 +165,8 @@ class Helpers:
                     self.say("ready", "")
                 elif line == "stopped":
                     self.say("stopped", "")
+                elif kind == "label":
+                    self.say("working" if rest == "Working" else "resting", "")
                 elif kind == "say":  # what Claude said: shown, never logged
                     self.say("say", rest)
                     continue
@@ -175,9 +186,11 @@ class Listening:
     def __init__(self, say):
         self.say = say
         self.on = False
+        self.dead, self.alive = 0, False
         self.loop = asyncio.new_event_loop()
         threading.Thread(target=self._run, daemon=True, name="voice").start()
         self.voice = None
+        self.level = 0.0
         self.mic = system.Microphone(lambda c: self.loop.call_soon_threadsafe(self._chunk, c), self._failed)
 
     def _run(self) -> None:
@@ -205,6 +218,13 @@ class Listening:
 
     def _chunk(self, chunk: bytes) -> None:
         if self.on and self.voice is not None:
+            loud = rms_dbfs(chunk)
+            self.level = min(1.0, max(0.0, (loud + 55) / 40))  # for the bars: a quiet room 0, a clear voice 1
+            if loud >= DEAD_DB:
+                self.alive = True
+            self.dead += 1
+            if self.dead == DEAD_CHUNKS and not self.alive:
+                self.say("problem", "Your microphone is silent. Unmute it on the headset, or pick another in Windows.")
             self.voice.feed(chunk)
 
     def _failed(self, why: str) -> None:
@@ -223,7 +243,7 @@ class Listening:
             return
         if self.voice is None:
             self.voice = self._make()
-        self.on = True
+        self.on, self.dead, self.alive = True, 0, False
         self.mic.start()
         self.say("listening", "")
 
@@ -252,7 +272,7 @@ class Tray(threading.Thread):
         import win32gui
 
         gui, con = win32gui, win32con
-        message, taskbar = con.WM_USER + 20, gui.RegisterWindowMessage("TaskbarCreated")
+        message, opened, taskbar = con.WM_USER + 20, con.WM_USER + OPENED, gui.RegisterWindowMessage("TaskbarCreated")
 
         def menu() -> None:
             m = gui.CreatePopupMenu()
@@ -269,6 +289,10 @@ class Tray(threading.Thread):
                 self.act("talk")
             elif msg == message and lparam in (con.WM_LBUTTONUP, con.WM_RBUTTONUP):
                 menu() if lparam == con.WM_RBUTTONUP else self.act("talk")
+            elif msg == opened:
+                self.act("opened")
+            elif msg == con.WM_USER + CHOSEN:
+                self.take_shortcut()
             elif msg == taskbar and self.add:
                 try:
                     self.add()
@@ -284,7 +308,7 @@ class Tray(threading.Thread):
                 return gui.DefWindowProc(hwnd, msg, wparam, lparam)
             return 0
 
-        self.items = [("Start or stop talking\tCtrl+Space", "talk"), ("Setup", "setup"), ("", ""), ("Quit", "quit")]
+        self.items = [("Start or stop talking\tCtrl+Space", "talk"), ("Settings", "setup"), ("", ""), ("Quit", "quit")]
         wc = gui.WNDCLASS()
         wc.lpszClassName = "TerminalVelocityTray"
         wc.lpfnWndProc = proc
@@ -299,19 +323,36 @@ class Tray(threading.Thread):
             gui.NIF_ICON | gui.NIF_MESSAGE | gui.NIF_TIP,
             message,
             image,
-            "Terminal Velocity (Ctrl+Space)",
+            "Terminal Velocity",
         )
         self.add = lambda: gui.Shell_NotifyIcon(gui.NIM_ADD, data)
         try:
             self.add()
         except gui.error:  # no taskbar yet (just signed in): it comes with TaskbarCreated, and the shortcut works
             pass
+        self.take_shortcut()
+        gui.PumpMessages()
+
+    def take_shortcut(self) -> None:
+        """The chosen shortcut, or the next one that no other program owns. On this thread only: Windows ties it here."""
         import ctypes
 
-        # MOD_CONTROL | MOD_NOREPEAT, VK_SPACE
-        if not ctypes.windll.user32.RegisterHotKey(ctypes.c_void_p(self.hwnd), 1, 0x0002 | 0x4000, 0x20):
-            self.act("shortcut-taken")
-        gui.PumpMessages()
+        user, window = ctypes.windll.user32, ctypes.c_void_p(self.hwnd)
+        user.UnregisterHotKey(window, 1)
+        for name, held, key in sorted(SHORTCUTS, key=lambda s: s[0] != settings().get("shortcut", SHORTCUTS[0][0])):
+            if user.RegisterHotKey(window, 1, held | 0x4000, key):  # MOD_NOREPEAT
+                self.items[0] = (f"Start or stop talking\t{name}", "talk")
+                self.act(f"shortcut {name}")
+                return
+        self.act("shortcut-taken")
+
+    def choose(self, name: str) -> None:
+        import win32con
+        import win32gui
+
+        save(shortcut=name)
+        if self.hwnd:
+            win32gui.PostMessage(self.hwnd, win32con.WM_USER + CHOSEN, 0, 0)
 
     def close(self) -> None:
         if self.hwnd:
@@ -330,117 +371,220 @@ class App:
         self.root = tk.Tk()
         self.root.withdraw()
         self.root.title("Terminal Velocity")
+        self.root.config(bg=PAPER, padx=28, pady=22)
+        self.root.resizable(False, False)
+        self.root.protocol("WM_DELETE_WINDOW", self.root.iconify)  # it keeps running; Quit is in the window
         self.root.iconbitmap(str(Path(__file__).with_name("icon.ico")))
         self.helpers = Helpers(self.say)
         self.listening = Listening(self.say)
         self.tray = Tray(lambda what: self.say("menu", what))
-        self.setup_window = None
+        self.welcomed = self.setting_up = False
+        self.talk_button = None
+        self.shortcut = SHORTCUTS[0][0]
         self.facts: dict[str, object] = {
             "claude": "checking",
             "speech": local_speech.installed(SPEECH),
             "progress": None,
         }
+        self.comet = Comet()
         self._bubble()
 
     def say(self, kind: str, text: str) -> None:
         self.events.put((kind, text))
 
-    # --- bubble --------------------------------------------------------------------------------------------------
+    # --- status bar ----------------------------------------------------------------------------------------------
     def _bubble(self) -> None:
+        """The comet, what is going on, and bars that move with the voice. Up as long as it listens or works; clicks
+        go through it and Claude's pictures leave it out, so it is never in the way."""
+        from PIL import ImageTk
+
         tk = self.tk
-        w = self.bubble = tk.Toplevel(self.root, bg=CARD)
+        k = self.scale = self.root.winfo_fpixels("1i") / 96
+        w = self.bubble = tk.Toplevel(self.root, bg=CLAY)
         w.withdraw()
         w.overrideredirect(True)
         w.attributes("-topmost", True)
-        self.dot = tk.Label(w, text="\u25cf", fg=CLAY, bg=CARD, font=("Segoe UI", 12))
-        self.dot.pack(side="left", padx=(16, 6), pady=10)
-        self.words = tk.Label(w, fg=INK, bg=CARD, font=("Segoe UI Semibold", 12), wraplength=520, justify="left")
-        self.words.pack(side="left", padx=(0, 18), pady=10)
+        w.attributes("-alpha", 0.97)
+        self.card = tk.Frame(w, bg=CARD)
+        self.card.pack(padx=round(3 * k), pady=round(3 * k))
+        self.logo = ImageTk.PhotoImage(picture(round(40 * k)))
+        tk.Label(self.card, image=self.logo, bg=CARD, bd=0).pack(
+            side="left", padx=(round(14 * k), 0), pady=round(8 * k)
+        )
+        self.words = tk.Label(
+            self.card, fg=INK, bg=CARD, font=("Segoe UI Semibold", 15), wraplength=round(640 * k), justify="left"
+        )
+        self.words.pack(side="left", padx=round(12 * k))
+        self.bars = tk.Canvas(self.card, width=round(46 * k), height=round(34 * k), bg=CARD, highlightthickness=0)
+        self.bars.pack(side="left", padx=(0, round(18 * k)))
+        self.sticks = [
+            self.bars.create_line(0, 0, 0, 0, fill=CLAY, width=round(5 * k), capstyle="round") for _ in range(5)
+        ]
+        self.heights = [0.0] * 5
+        self.busy = False
         self.hide_job = None
 
     def show(self, text: str, color: str = CLAY, for_ms: int | None = 3500) -> None:
         self.words.config(text=text[:300])
-        self.dot.config(fg=color)
+        self.bubble.config(bg=color)
+        for stick in self.sticks:
+            self.bars.itemconfig(stick, fill=color)
         self.bubble.update_idletasks()
         x = (self.root.winfo_screenwidth() - self.bubble.winfo_reqwidth()) // 2
-        self.bubble.geometry(f"+{x}+24")
+        self.bubble.geometry(f"+{x}+{round(20 * self.scale)}")
         self.bubble.deiconify()
+        self.bubble.lift()
+        system.see_through(self.bubble.winfo_id())
         if self.hide_job:
             self.root.after_cancel(self.hide_job)
         self.hide_job = self.root.after(for_ms, self.rest) if for_ms else None
 
     def rest(self) -> None:
         self.hide_job = None
-        if self.listening.on:
+        if self.busy:
+            self.show("Working", for_ms=None)
+        elif self.listening.on:
             self.show("Listening", for_ms=None)
         else:
             self.bubble.withdraw()
+        self.talk_button_text()
+        word = "Working" if self.busy else "Listening" if self.listening.on else ""
+        self.root.title(f"{word} - Terminal Velocity" if word else "Terminal Velocity")
 
-    # --- setup ---------------------------------------------------------------------------------------------------
-    def setup(self) -> None:
-        if self.setup_window is not None and self.setup_window.winfo_exists():
-            self.setup_window.lift()
-            return
-        w = self.setup_window = self.tk.Toplevel(self.root, bg=PAPER, padx=28, pady=22)
-        w.title("Terminal Velocity setup")
-        w.iconbitmap(str(Path(__file__).with_name("icon.ico")))
-        w.resizable(False, False)
-        self.draw_setup()
+    def animate(self) -> None:
+        """The bars: as loud as the voice while listening, a steady wave while working."""
+        if self.bubble.winfo_viewable():
+            now, k = time.monotonic(), self.scale
+            for i, stick in enumerate(self.sticks):
+                if self.busy:
+                    want = 0.45 + 0.4 * math.sin(now * 7 - i * 0.9)
+                elif self.listening.on:
+                    want = self.listening.level * (0.65 + 0.35 * math.sin(now * 11 + i * 1.9))
+                else:
+                    want = 0.0
+                self.heights[i] += (want - self.heights[i]) * 0.4
+                x, half = (5 + 9 * i) * k, (1 + 12 * max(0.0, self.heights[i])) * k
+                self.bars.coords(stick, x, 17 * k - half, x, 17 * k + half)
+        self.root.after(40, self.animate)
+
+    # --- window: setup, then settings ------------------------------------------------------------------------------
+    def window(self) -> None:
+        """Show the window. It is on the taskbar the whole time; closing it only minimizes it."""
+        self.draw_window()
+        self.root.deiconify()
+        self.root.lift()
+        self.root.focus_force()
         self.check_claude()
 
     def ready(self) -> bool:
         return self.facts["claude"] is True and bool(self.facts["speech"]) and settings().get("agreed") is True
 
-    def draw_setup(self) -> None:
-        w = self.setup_window
-        if w is None or not w.winfo_exists():
-            return
-        tk = self.tk
+    def draw_window(self) -> None:
+        w, tk = self.root, self.tk
         for child in w.winfo_children():
-            child.destroy()
-        tk.Label(w, text="Set up Terminal Velocity", fg=INK, bg=PAPER, font=("Segoe UI Semibold", 20)).pack(anchor="w")
-        tk.Label(w, text="Talk to your PC and Claude does it.", fg=INK2, bg=PAPER, font=("Segoe UI", 11)).pack(
-            anchor="w", pady=(0, 14)
+            if child is not self.bubble:
+                child.destroy()
+        self.talk_button = None
+        head = tk.Frame(w, bg=PAPER)
+        head.pack(anchor="w", pady=(0, 14))
+        tk.Label(head, image=self.logo, bg=PAPER).pack(side="left", padx=(0, 12))
+        words = tk.Frame(head, bg=PAPER)
+        words.pack(side="left")
+        tk.Label(words, text="Terminal Velocity", fg=INK, bg=PAPER, font=("Segoe UI Semibold", 20)).pack(anchor="w")
+        text = f"Press {self.shortcut} and say what you want." if self.ready() else "Three steps, then you can talk."
+        tk.Label(words, text=text, fg=INK2, bg=PAPER, font=("Segoe UI", 11)).pack(anchor="w")
+        if self.ready():
+            self.draw_settings()
+        else:
+            self.draw_setup()
+
+    def draw_settings(self) -> None:
+        tk = self.tk
+        self.talk_button = self.button(self.root, "", self.talk_pressed, size=14)
+        self.talk_button.pack(fill="x", pady=(0, 10))
+        self.talk_button_text()
+        side = self.setting("Shortcut", "Starts and stops listening.")
+        for name, _, _ in SHORTCUTS:
+            on = name == self.shortcut
+            self.button(side, name, lambda n=name: self.tray.choose(n), quiet=not on).pack(side="left", padx=(6, 0))
+        self.switch("Comet cursor", "Shows beside your pointer while Claude works.", self.comet_on(), self.flip_comet)
+        self.switch(
+            "Start with Windows", "Opens by itself when you sign in.", system.starts_with_windows(), self.flip_start
         )
+        side = self.setting("Microphone", "Uses the one Windows is set to.")
+        self.button(side, "Sound settings", lambda: os.startfile("ms-settings:sound"), quiet=True).pack()
+        self.setting("Claude", "Signed in. Runs on your Claude plan, with Haiku.")
+        foot = tk.Frame(self.root, bg=PAPER)
+        foot.pack(fill="x", pady=(12, 0))
+        text = "Press Esc twice to stop everything."
+        tk.Label(foot, text=text, fg=INK2, bg=PAPER, font=("Segoe UI", 10)).pack(side="left")
+        self.button(foot, "Quit", self.quit, quiet=True).pack(side="right")
+
+    def button(self, parent, text: str, action, *, quiet: bool = False, size: int = 11):
+        back = "#4A4945" if quiet else "#B5532F"
+        style = dict(fg="#FFFFFF", bg=back, activeforeground="#FFFFFF", activebackground=CLAY, relief="flat", bd=0)
+        font = ("Segoe UI Semibold", size)
+        return self.tk.Button(parent, text=text, command=action, font=font, padx=14, pady=5, cursor="hand2", **style)
+
+    def setting(self, title: str, detail: str):
+        """One line of the settings; returns the frame on its right for the controls."""
+        tk = self.tk
+        f = tk.Frame(self.root, bg=CARD, padx=16, pady=10)
+        f.pack(fill="x", pady=3)
+        words = tk.Frame(f, bg=CARD)
+        words.pack(side="left")
+        tk.Label(words, text=title, fg=INK, bg=CARD, font=("Segoe UI Semibold", 12)).pack(anchor="w")
+        tk.Label(words, text=detail, fg=INK2, bg=CARD, font=("Segoe UI", 10)).pack(anchor="w")
+        side = tk.Frame(f, bg=CARD)
+        side.pack(side="right", padx=(40, 0))
+        return side
+
+    def switch(self, title: str, detail: str, on: bool, flip) -> None:
+        self.button(self.setting(title, detail), "On" if on else "Off", flip, quiet=not on).pack()
+
+    def talk_pressed(self) -> None:
+        self.listening.toggle()
+        if self.listening.on:
+            self.root.iconify()  # out of the way of what Claude is about to look at
+
+    def talk_button_text(self) -> None:
+        if self.talk_button is not None:
+            self.talk_button.config(text="Stop listening" if self.listening.on else "Start talking")
+
+    def comet_on(self) -> bool:
+        return settings().get("comet", True) is not False
+
+    def flip_comet(self) -> None:
+        save(comet=not self.comet_on())
+        self.draw_window()
+
+    def flip_start(self) -> None:
+        system.start_with_windows(not system.starts_with_windows())
+        self.draw_window()
+
+    def draw_setup(self) -> None:
         claude, speech, progress = self.facts["claude"], self.facts["speech"], self.facts["progress"]
         if claude is None:
-            self.row(
-                "1  Install Claude Code",
-                "Opens a window that runs Anthropic's installer.",
-                False,
-                "Install",
-                self.install,
-            )
+            detail = "Opens a window that runs Anthropic's installer."
+            self.row("1  Install Claude Code", detail, False, "Install", self.install)
         else:
-            detail = (
-                "Checking"
-                if claude == "checking"
-                else "Signed in. No API key needed."
-                if claude
-                else "Uses your Claude plan."
+            detail = {"checking": "Checking", True: "Signed in. No API key needed."}.get(
+                claude, "Uses your Claude plan."
             )
             self.row(
                 "1  Sign in to Claude", detail, claude is True, "Sign in" if claude is False else None, self.sign_in
             )
-        detail = (
-            f"Downloading, {progress}%"
-            if progress is not None
-            else "Turns your voice into text on this PC. About 670 MB."
-        )
+        detail = "Turns your voice into text on this PC. About 670 MB."
+        if progress is not None:
+            detail = f"Downloading, {progress}%"
         self.row("2  Speech model", detail, bool(speech), None if progress is not None else "Download", self.download)
         agreed = settings().get("agreed") is True
         self.row("3  Mouse, keyboard and screen", AGREE, agreed, "I agree", self.agree)
-        text = (
-            "Press Ctrl+Space and say what you want. Press again to stop."
-            if self.ready()
-            else "Three steps, then you can talk."
-        )
-        tk.Label(w, text=text, fg=INK, bg=PAPER, font=("Segoe UI Semibold", 11)).pack(anchor="w", pady=(14, 0))
 
     def row(self, title: str, detail: str, done: bool, button: str | None, action) -> None:
         tk = self.tk
         f = tk.Frame(
-            self.setup_window,
+            self.root,
             bg=CARD,
             padx=16,
             pady=12,
@@ -457,10 +601,7 @@ class App:
         if done:
             tk.Label(f, text="Done", fg=OK, bg=CARD, font=("Segoe UI Semibold", 11)).pack(side="right", padx=(16, 0))
         elif button:
-            style = dict(fg="#FFFFFF", bg="#B5532F", activeforeground="#FFFFFF", activebackground=CLAY, relief="flat")
-            tk.Button(f, text=button, command=action, font=("Segoe UI Semibold", 11), padx=16, pady=5, **style).pack(
-                side="right", padx=(16, 0)
-            )
+            self.button(f, button, action).pack(side="right", padx=(16, 0))
 
     def check_claude(self) -> None:
         def work() -> None:
@@ -507,11 +648,13 @@ class App:
             self.say("facts", "")
 
         threading.Thread(target=work, daemon=True).start()
-        self.draw_setup()
+        self.draw_window()
 
     def agree(self) -> None:
         save(agreed=True)
-        self.draw_setup()
+        self.draw_window()
+        if self.ready():
+            self.show("Starting", for_ms=None)
         self.begin()
 
     # --- running -------------------------------------------------------------------------------------------------
@@ -525,24 +668,49 @@ class App:
                 self.listening.warm()
 
     def handle(self, kind: str, text: str) -> None:
+        if kind in ("heard", "working"):
+            self.busy = True
+            if self.comet_on():
+                self.comet.show()
+        elif kind in ("say", "resting", "stopped", "problem"):
+            self.busy = False
+            self.comet.hide()
+        if kind in ("working", "resting") and not self.hide_job:
+            self.rest()
+        if kind not in ("say", "heard"):  # what was said is shown, never logged
+            print(f"{time.strftime('%H:%M:%S')} {kind} {text}", file=sys.stderr, flush=True)
         if kind == "menu":
             if text == "talk":
-                self.listening.toggle() if self.ready() else self.setup()
+                self.listening.toggle() if self.ready() else self.window()
             elif text == "setup":
-                self.setup()
+                self.window()
+            elif text.startswith("shortcut "):
+                self.shortcut = text.removeprefix("shortcut ")
+                self.draw_window()
             elif text == "shortcut-taken":
-                self.show("Another program uses Ctrl+Space. Click the tray icon to talk.", for_ms=7000)
+                self.shortcut = "the comet icon by the clock"
+                self.draw_window()
+            elif text == "opened":
+                self.show(f"Terminal Velocity is on. Press {self.shortcut} to talk.", OK, 7000)
+                self.window()
             elif text == "quit":
                 self.quit()
         elif kind == "setup":
-            self.setup()
+            self.window()
         elif kind == "facts":
-            self.draw_setup()
+            self.draw_window()
             self.begin()
+        elif kind == "ready":
+            if not self.welcomed:  # once: the client also says it after a restart
+                self.welcomed = True
+                if self.setting_up:
+                    self.root.iconify()
+                if not self.listening.on:
+                    self.show(f"Ready. Press {self.shortcut} and say what you want.", OK, 12000)
         elif kind == "listening":
-            self.show("Listening", for_ms=None)
+            self.rest()
         elif kind == "heard":
-            self.show(text)
+            self.show(text, for_ms=2000)
         elif kind == "say":
             self.show(text, OK if text.startswith("\u2713") else CLAY, 2500 if len(text) < 4 else 7000)
         elif kind == "problem":
@@ -570,10 +738,16 @@ class App:
     def run(self) -> None:
         threading.Thread(target=self._apps, daemon=True).start()
         self.tray.start()
+        self.comet.start()
         self.poll()
+        self.animate()
         self.check_claude()
-        if not (self.facts["speech"] and settings().get("agreed") is True):
-            self.setup()
+        self.setting_up = not (self.facts["speech"] and settings().get("agreed") is True)
+        if self.setting_up:
+            self.window()
+        else:
+            self.draw_window()
+            self.root.iconify()
         self.root.mainloop()
 
     def _apps(self) -> None:
@@ -595,8 +769,18 @@ def main() -> int:
 
     lock = win32event.CreateMutex(None, False, "Local\\TerminalVelocity")
     if win32api.GetLastError() == winerror.ERROR_ALREADY_EXISTS:
-        return 0  # already in the tray
+        import win32con
+        import win32gui
+
+        running = win32gui.FindWindow("TerminalVelocityTray", None)
+        if running:  # say so, instead of a double-click that does nothing
+            win32gui.PostMessage(running, win32con.WM_USER + OPENED, 0, 0)
+        return 0
     ensure_dpi_aware()
+    system.name_for_taskbar()
+    if sys.stderr is None:  # pythonw.exe: without this, errors vanish
+        LOGS.mkdir(parents=True, exist_ok=True)
+        sys.stderr = open(LOGS / "app.log", "w", encoding="utf-8", buffering=1)
     App().run()
     del lock
     return 0
