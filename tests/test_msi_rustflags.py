@@ -50,7 +50,7 @@ def test_msi_restores_rustflags(tmp_path, original, outcome):
         & .\clients\windows\packaging\build-msi.ps1 -PythonUrl offline -PythonSha256 ('0' * 64)
     } catch {
         if ($_.Exception.Message -ne $expected[$env:CARGO_OUTCOME]) { throw }
-        if ($observed -notlike '*--remap-path-prefix=*=terminal_velocity*--remap-path-prefix=*=cargo*') {
+        if ($observed -notlike '*--remap-path-prefix=*=terminal-velocity*--remap-path-prefix=*=cargo*') {
             throw 'missing remapping flags'
         }
         if ($before -cne $env:RUSTFLAGS) { throw 'RUSTFLAGS changed' }
