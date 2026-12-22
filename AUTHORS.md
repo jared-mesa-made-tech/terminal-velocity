@@ -4,7 +4,7 @@ Terminal Velocity is built on Freefall. Everyone who worked on either is credite
 
 ## Terminal Velocity contributors
 
-- [@jared-mesa-made-tech](https://github.com/jared-mesa-made-tech)
+- [@jared-mesa-made-tech](https://github.com/jared-mesa-made-tech) (creator)
 - [@claude](https://github.com/claude) (Claude, by Anthropic)
 
 ## Freefall (the original project)

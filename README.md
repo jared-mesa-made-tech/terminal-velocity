@@ -77,5 +77,7 @@ mkdir -p ~/.claude/skills && cp -R claude-code/skills/terminal-velocity ~/.claud
 
 ## Credits
 
+Created by [@jared-mesa-made-tech](https://github.com/jared-mesa-made-tech), who designs and directs it.
+
 Built on [Freefall](https://github.com/walidboulanouar/freefall) by Walid Boulanouar and contributors, under the MIT
 License. Made with [Claude](https://claude.com/claude-code). See [NOTICE.md](NOTICE.md) and [AUTHORS.md](AUTHORS.md). Not affiliated with or endorsed by Anthropic.
